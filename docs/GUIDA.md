@@ -44,7 +44,7 @@ Sopra il tasto "dove sono" c'è il pulsante con i cursori, che apre il pannello 
 |---|---|---|
 | **Scratch** | la mappa è coperta e "gratti" (esagoni) i posti in cui sei stato | esagoni grattati, diametro, **stati visitati** e percentuale, con il pulsante *Elenco stati visitati* |
 | **Heatmap** | calore dei punti: più passi, più è caldo | i **3 posti più visitati** e il pulsante *Elenco posti più visti* (dal più visitato) |
-| **Percorsi** | le tue tracce, a colore unico o colorate per frequenza | gli **spostamenti di un giorno**, con i pulsanti ‹ › per cambiare giorno |
+| **Percorsi** | le tue tracce, colorate in base a quante volte le hai percorse | gli **spostamenti di un giorno**, con i pulsanti ‹ › per cambiare giorno |
 | **Luoghi** (sperimentale; sostituisce le viste Notti e Posti) | notti (pallini) e posti (rombi) insieme sulla stessa mappa; i gruppi si formano prima che nelle viste singole; i posti senza nome sono celesti | notti, luoghi di notte, posti, visite, due caselle *Notti* e *Posti* per mostrare o nascondere ciascun livello, pulsanti per i due elenchi |
 | **Punti** (di prova) | **tutti i punti salvati** (già puliti, gli stessi usati per le notti) su una tela veloce: si disegnano solo quelli visibili, al massimo uno ogni 3 px. Le **notti rilevate** sono pallini arancioni sopra i punti; toccando un punto vedi ora e accuratezza | numero di punti, filtro **ora** (dalle/alle, anche a cavallo della mezzanotte), **accuratezza massima**, *Colora per ora*, *Notti rilevate*. Il pannello di personalizzazione ha i parametri delle notti da provare |
 
@@ -80,10 +80,10 @@ Sopra il tasto "dove sono" c'è il pulsante con i cursori, che apre il pannello 
 
 Ogni vista mostra **solo le sue impostazioni**: Scratch gli esagoni, Heatmap i parametri della heatmap, Percorsi quelli dei percorsi,
 Luoghi la formula delle notti, i nomi e gli elenchi *Notti salvate* e *Posti salvati*; Punti la formula delle notti e l'elenco *Notti salvate*. In fondo c'è sempre l'**Aspetto**
-(tema, mappa e ritocchi), che vale per tutte.
+(tema e mappa), che vale per tutte.
 
 Ogni gruppo ha in cima un menu **Preset** con **Salva** ed **Elimina**: salvi la combinazione di valori con un nome e la riapplichi
-quando vuoi. I preset valgono per esagoni, heatmap, percorsi, notti e aspetto (tema, mappa, contorno e ritocchi), e viaggiano nel profilo del server.
+quando vuoi. I preset valgono per esagoni, heatmap, percorsi, notti e aspetto (tema, mappa e contorno), e viaggiano nel profilo del server.
 
 **Spessore a tre livelli di zoom** (heatmap e percorsi): per ciascuno dei tre livelli scegli lo zoom e lo spessore in pixel; tra un
 livello e l'altro il valore si interpola, fuori dal primo e dall'ultimo resta il valore più vicino. Valori di partenza: percorsi
@@ -93,15 +93,13 @@ livello e l'altro il valore si interpola, fuori dal primo e dall'ultimo resta il
 |---|---|
 | **Scratch · esagoni** | diametro dell'esagono a tre livelli di zoom (zoom → metri); agli zoom intermedi si interpola da solo. Partenza: zoom 3 → 50 km, 13 → 170 m, 16 → 50 m; minimo consigliato 100 m |
 | **Heatmap** | raggio (a tre zoom), sfocatura, quantità di calore (più bassa = più caldo), opacità minima, densità dei percorsi (un punto ogni N metri tra due fix; 0 = nessuno), gradiente a quattro colori con preset |
-| **Percorsi** | stile (*colore unico* oppure *per frequenza*); colore, spessore (a tre zoom) e opacità per il colore unico; per frequenza: sfocatura, quantità di calore (passaggi sovrapposti per il colore più caldo), opacità minima, gradiente; **dettaglio** (semplificazione dei tratti in px: più alto = più leggero) |
-| **Notti** (in Luoghi e Punti) | dalle/alle (default 23–09), punti minimi (default 2), raggio (default 300 m); di prova, 0 = disattivati: accuratezza massima, durata minima del gruppo (minuti), punti minimi nella fascia centrale (e le sue ore, default 01–05), unione dei luoghi (default 400 m) |
-| **Aspetto** | **stile** (*Vetro*, nuovo, o *Classico*, il vecchio) e **colore** del vetro (grafite, ghiaccio, salvia, turchese, smeraldo, lime, ambra, arancio), tema (come il telefono, chiaro, scuro), stile della mappa, **contorno dei pannelli** (automatico: sottile in entrambi i temi; sempre; nessuno), **ritocchi alla mappa** |
+| **Percorsi** | spessore (a tre zoom, default 1,5 / 2,5 / 5 px), sfocatura (0,5), quantità di calore (passaggi sovrapposti per il colore più caldo, 6), opacità minima (40%), **dettaglio** (semplificazione dei tratti in px: più alto = più leggero; 0 = valore normale, 1,5), gradiente |
+| **Notti** (in Luoghi e Punti) | fascia dalle/alle (default 23–06), ora di controllo (default 05:00), sosta minima (default 3 ore), raggio (default 100 m), unione dei luoghi (default 400 m) |
+| **Aspetto** | tema (come il telefono, chiaro, scuro), stile della mappa, **contorno dei pannelli** (automatico: sottile in entrambi i temi; sempre; nessuno) |
 | **Nomi dei posti** | nomi dati da te; interruttore per i nomi di OpenStreetMap |
 
 **Stili della mappa:** Colorata, Pastello, Seppia, OpenStreetMap, Topografica, National Geographic, Satellite, Semplice (grigia).
-**Ritocchi:** tonalità, saturazione, luminosità, contrasto, grigio, seppia, inversione, sfocatura e una **tinta** (colore, intensità,
-modo: moltiplica, schermo, sovrapponi, colore, normale). Valgono per tutti gli stili, con anteprima in tempo reale; cambiano solo la
-mappa di base (nomi, percorsi e marcatori restano com'erano). La tinta e la sfocatura possono rallentare i telefoni meno potenti.
+I colori della mappa di base sono fissi (un po' più saturi e meno contrastati), uguali per tutti gli stili.
 
 ## 5. Statistiche
 
@@ -120,7 +118,7 @@ della settimana. Toccando una riga con il segno › la mappa si apre su quel luo
 - **Frequenza dei punti** (quanti punti registra l'app):
   - *In movimento: un punto ogni N secondi* (default 5 → circa 720 punti all'ora);
   - *Da fermo: N punti ogni X minuti* (default 1 ogni 10 minuti → circa 6 punti all'ora): serve a non avere buchi la notte, e le
-    Notti hanno bisogno di almeno 2 punti.
+    Notti hanno bisogno di vedere che sei rimasto fermo.
   Il passaggio tra i due modi è automatico. Più punti = tracce più precise ma più batteria. Il riepilogo sotto i campi mostra i punti
   all'ora risultanti.
 - **Pulizia dei punti:** *Pulisci i punti* mostra quanti punti sono inutili (troppo imprecisi, picchi isolati, ripetuti da fermo) e, dopo conferma, li toglie
@@ -147,6 +145,7 @@ della settimana. Toccando una riga con il segno › la mappa si apre su quel luo
 ## 7. Account e dati
 
 
+- **Invio fermo: accedi** (avviso rosso in cima): il server non accetta più la password salvata, per esempio dopo una reinstallazione. Toccalo e usa *Accedi di nuovo*: i punti in attesa restano sul telefono e partono subito. Non usare *Esci dall'account*, che li cancella.
 - **Account** (in fondo alle Impostazioni): accesso, creazione, *Cambia password* (serve quella attuale), *Esci dall'account* (rosso) ed **Elimina account** (un piccolo testo sottolineato in fondo, difficile da toccare per sbaglio): chiede di scrivere ELIMINA, poi una seconda conferma, e cancella dal server l'account con **tutti i suoi punti** e le impostazioni, poi svuota anche i dati del dispositivo. Non si annulla. La password deve avere almeno **5 caratteri** (il server li accetta dopo `tools/setup_server.py` o con la migrazione `1700000002`).
 - **Impostazioni nel profilo:** con un account sul server, impostazioni, preset, vista corrente, frequenza dei punti, nomi dei posti e notti e posti nascosti
   si salvano nel profilo e si ritrovano su un altro telefono o dopo una reinstallazione (vince la modifica più recente). Serve il campo
@@ -158,8 +157,9 @@ della settimana. Toccando una riga con il segno › la mappa si apre su quel luo
 
 - **Km:** somma dei passi tra punti consecutivi a meno di 20 minuti, scartando quelli sotto 10 m (rumore), sopra 30 km o oltre
   250 km/h.
-- **Notti:** una notte è registrata se tra le 23 e le 9 ci sono almeno 2 punti entro il raggio scelto; la notte prende la data della
-  sera, il luogo è il centro del gruppo di punti più numeroso; le notti entro 400 m contano nello stesso posto.
+- **Notti:** si guarda dove eri fermo alle 5 del mattino: se la sosta dura almeno 3 ore (entro 100 m), hai dormito lì; se a quell'ora non
+  c'è, vale la sosta più lunga tra le 23 e le 6, sempre di almeno 3 ore. La notte prende la data della sera; le notti entro 400 m
+  contano nello stesso posto.
 - **Posti visitati:** periodi di almeno 20 minuti con i punti entro 150 m dal primo (buchi di dati fino a 3 ore); le visite entro 150 m
   si raggruppano.
 - **Scratch:** gli esagoni toccati dai punti (anche tra due punti vicini nel tempo) diventano "buchi" nella copertura, con angoli

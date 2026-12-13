@@ -9,6 +9,8 @@ import java.net.URLEncoder
 /** Client minimale per PocketBase: invio batch di punti e scarico dello storico, con login utente. Nessuna libreria esterna. */
 class Api(private val prefs: Prefs) {
 
+    private companion object { const val WRONG_CREDENTIALS = "Email o password non corrette" }
+
     private fun call(method: String, path: String, body: JSONObject?, auth: Boolean = true): Pair<Int, String> {
         val conn = URL(prefs.serverUrl + path).openConnection() as HttpURLConnection
         conn.requestMethod = method
@@ -42,10 +44,11 @@ class Api(private val prefs: Prefs) {
             "POST", "/api/collections/users/auth-with-password",
             JSONObject().put("identity", prefs.email).put("password", prefs.password), false,
         )
-        if (code != 200) return if (code == 400) "Email o password non corrette" else errorText(code, text)
+        if (code != 200) return if (code == 400) WRONG_CREDENTIALS else errorText(code, text)
         val j = JSONObject(text)
         prefs.token = j.getString("token")
         prefs.userId = j.getJSONObject("record").getString("id")
+        prefs.authError = false
         return null
     }
 
@@ -61,7 +64,12 @@ class Api(private val prefs: Prefs) {
     }
 
     /** Token scaduto: con la password si rifà il login, con Google si rinnova il token. */
-    private fun relogin(): Boolean = if (prefs.oauth) refresh() else login()
+    private fun relogin(): Boolean {
+        if (prefs.oauth) return refresh().also { prefs.authError = !it }
+        val error = loginMessage()
+        if (error == WRONG_CREDENTIALS) prefs.authError = true // errori di rete o del server non contano
+        return error == null
+    }
 
     /** Crea un nuovo account con email e password nelle preferenze (le stesse che userà l'app per il login). */
     fun register(): String? {

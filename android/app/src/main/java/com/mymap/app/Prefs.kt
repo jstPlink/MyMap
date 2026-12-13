@@ -40,8 +40,12 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("oauth", false)
         set(v) = sp.edit().putBoolean("oauth", v).apply()
     init { if (sp.contains("pw")) password = password } // cifra subito la password salvata in chiaro dalle versioni precedenti
+    /** true se il server ha rifiutato le credenziali salvate: l'invio è fermo finché non si accede di nuovo. */
+    var authError: Boolean
+        get() = sp.getBoolean("authError", false)
+        set(v) = sp.edit().putBoolean("authError", v).apply()
     fun clearAccount() {
-        sp.edit().remove("email").remove("pw").remove("pwe").remove("token").remove("uid").putBoolean("oauth", false).putBoolean("historyPulled", false).apply()
+        sp.edit().remove("email").remove("pw").remove("pwe").remove("token").remove("uid").remove("authError").putBoolean("oauth", false).putBoolean("historyPulled", false).apply()
     }
     /** Tema scelto nelle impostazioni: "system", "light" o "dark". Serve a colorare le barre di sistema prima che la pagina si carichi. */
     /** Colore di fondo (#RRGGBB) dello stile in uso, per le barre di sistema; vuoto = colori dello stile classico. */

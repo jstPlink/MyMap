@@ -39,15 +39,11 @@ function prefDefaults() {
   return {
     hex,
     heat: { zooms: [7, 11, 15], widths: [5, 3, 2], blur: 1, max: 1, minOpacity: 16, step: 1, preset: "fuoco", colors: [...HEAT_PRESETS.fuoco] },
-    sleep: { v: 2, from: 23, to: 9, minPts: 2, radius: 300, accMax: 0, minSpan: 0, coreMin: 0, coreFrom: 1, coreTo: 5, merge: 400 }, // v: versione della formula
-    route: { mode: "freq", color: "#00796b", zooms: [7, 11, 15], widths: [1.5, 2.5, 5], opacity: 0, blur: 1, max: 6, minOpacity: 30, detail: 1, preset: "fuoco", colors: [...HEAT_PRESETS.fuoco] },
+    sleep: { v: 3, from: 23, to: 6, anchor: 5, minHours: 3, radius: 100, merge: 400 }, // v: versione della formula
+    route: { v: 2, zooms: [7, 11, 15], widths: [1.5, 2.5, 5], blur: 0.5, max: 6, minOpacity: 40, detail: 0, preset: "custom", colors: ["#972121", "#ea580c", "#fbbf24", "#fff7ed"] }, // v: cambiandola tornano questi valori
     theme: "dark", // system | light | dark
     mapStyle: "topo", // una chiave di MAP_STYLES
-    style: "glass", // glass (vetro) | classic (vecchio stile)
-    pal: "grafite", // colore dello stile vetro (PALETTES)
     outline: "auto", // auto (sottile nel tema chiaro) | thin (sempre) | off (mai): linea attorno a pannelli e pulsanti
-    // ritocchi alla mappa di base (cursori in Aspetto): filtri di colore e tinta sovrapposta
-    mapFx: { hue: 0, sat: 150, bright: 100, contrast: 95, gray: 0, sepia: 0, invert: 0, blur: 0, tint: "#3b82f6", tintOpacity: 0, tintMode: "multiply" },
     hidden: { places: [], nights: [] }, // posti e notti nascosti dall'utente (i dati restano): posti = {lat, lon, label}, notti = chiavi AAAAMMGG della sera
     presets: {}, // preset salvati dall'utente: { gruppo: { nome: valori } }, gruppi hex, heat, route, sleep, look
     view: "scratch", // vista della mappa, condivisa tra i dispositivi
@@ -65,9 +61,6 @@ function hexAdopt(s, d) {
   return d;
 }
 
-// colori dello stile vetro (glass.css)
-const PALETTES = [["grafite", "Grafite"], ["ghiaccio", "Ghiaccio"], ["salvia", "Salvia"], ["turchese", "Turchese"], ["smeraldo", "Smeraldo"], ["lime", "Lime"], ["ambra", "Ambra"], ["arancio", "Arancio"]];
-
 const Prefs = {
   v: prefDefaults(),
   onChange: null, // (gruppo) => void, impostato da app.js
@@ -76,10 +69,10 @@ const Prefs = {
     const d = prefDefaults();
     // versione dei valori di partenza: se cambia, aspetto, esagoni, heatmap e percorsi salvati tornano ai nuovi valori (una volta sola)
     if (saved.dv !== DEFAULTS_V) {
-      if (["hex", "heat", "route", "theme", "mapStyle", "mapFx"].some((k) => saved[k] !== undefined)) this.migrated = true;
-      saved = { ...saved, hex: undefined, heat: undefined, route: undefined, theme: undefined, mapStyle: undefined, mapFx: undefined };
+      if (["hex", "heat", "route", "theme", "mapStyle"].some((k) => saved[k] !== undefined)) this.migrated = true;
+      saved = { ...saved, hex: undefined, heat: undefined, route: undefined, theme: undefined, mapStyle: undefined };
     }
-    this.v = { dv: DEFAULTS_V, hex: hexAdopt(saved.hex, d.hex), heat: { ...d.heat, ...saved.heat }, sleep: saved.sleep && saved.sleep.v === d.sleep.v ? { ...d.sleep, ...saved.sleep } : d.sleep, route: { ...d.route, ...saved.route }, theme: saved.theme ?? d.theme, mapStyle: saved.mapStyle ?? d.mapStyle, outline: ["thin", "off", "auto"].includes(saved.outline) ? saved.outline : "auto", style: saved.style === "classic" ? "classic" : "glass", pal: PALETTES.some((p) => p[0] === saved.pal) ? saved.pal : d.pal, mapFx: { ...d.mapFx, ...saved.mapFx }, presets: saved.presets && typeof saved.presets === "object" ? saved.presets : {}, view: typeof saved.view === "string" ? saved.view : d.view, hidden: { places: Array.isArray(saved.hidden && saved.hidden.places) ? saved.hidden.places : [], nights: Array.isArray(saved.hidden && saved.hidden.nights) ? saved.hidden.nights : [] }, names: saved.names ?? d.names };
+    this.v = { dv: DEFAULTS_V, hex: hexAdopt(saved.hex, d.hex), heat: { ...d.heat, ...saved.heat }, sleep: saved.sleep && saved.sleep.v === d.sleep.v ? { ...d.sleep, ...saved.sleep } : d.sleep, route: saved.route && saved.route.v === d.route.v ? { ...d.route, ...saved.route } : d.route, theme: saved.theme ?? d.theme, mapStyle: saved.mapStyle ?? d.mapStyle, outline: ["thin", "off", "auto"].includes(saved.outline) ? saved.outline : "auto", presets: saved.presets && typeof saved.presets === "object" ? saved.presets : {}, view: typeof saved.view === "string" ? saved.view : d.view, hidden: { places: Array.isArray(saved.hidden && saved.hidden.places) ? saved.hidden.places : [], nights: Array.isArray(saved.hidden && saved.hidden.nights) ? saved.hidden.nights : [] }, names: saved.names ?? d.names };
   },
   load() {
     try { this.adopt(JSON.parse(localStorage.getItem("mymap.prefs") || "{}")); } catch { this.v = prefDefaults(); }
@@ -108,7 +101,7 @@ const Prefs = {
   effOutline() { const o = this.v.outline; return o === "thin" ? "thin" : o === "off" ? "none" : "thin"; },
   applyTheme() {
     const r = document.documentElement;
-    r.dataset.theme = this.isDark() ? "dark" : "light"; r.dataset.outline = this.effOutline(); r.dataset.style = this.v.style; r.dataset.pal = this.v.pal;
+    r.dataset.theme = this.isDark() ? "dark" : "light"; r.dataset.outline = this.effOutline();
     // le barre di sistema dell'app prendono il colore di fondo dello stile in uso
     try { if (window.Native && Native.setBars) Native.setBars(getComputedStyle(r).getPropertyValue("--bg").trim()); } catch {}
   },
@@ -123,15 +116,16 @@ const Prefs = {
     return pts[pts.length - 1][1];
   },
   // Preset: copia dei valori di un gruppo di impostazioni ("look" = tema + stile mappa)
-  groupGet(g) { return g === "look" ? { theme: this.v.theme, style: this.v.style, pal: this.v.pal, mapStyle: this.v.mapStyle, outline: this.v.outline, mapFx: { ...this.v.mapFx } } : JSON.parse(JSON.stringify(this.v[g])); },
+  groupGet(g) { return g === "look" ? { theme: this.v.theme, mapStyle: this.v.mapStyle, outline: this.v.outline } : JSON.parse(JSON.stringify(this.v[g])); },
   groupSet(g, data) {
     const d = prefDefaults();
-    if (g === "look") { this.v.theme = data.theme ?? d.theme; this.v.mapStyle = data.mapStyle ?? d.mapStyle; this.v.outline = data.outline ?? d.outline; this.v.style = data.style === "classic" ? "classic" : "glass"; this.v.pal = PALETTES.some((p) => p[0] === data.pal) ? data.pal : d.pal; this.v.mapFx = { ...d.mapFx, ...data.mapFx }; }
+    if (g === "look") { this.v.theme = data.theme ?? d.theme; this.v.mapStyle = data.mapStyle ?? d.mapStyle; this.v.outline = data.outline ?? d.outline; }
     else if (g === "hex") this.v.hex = hexAdopt(data, d.hex);
+    else if (g === "sleep") this.v.sleep = data.v === d.sleep.v ? { ...d.sleep, ...data } : d.sleep;
     else this.v[g] = { ...d[g], ...JSON.parse(JSON.stringify(data)) };
   },
   // Notti trovate con le impostazioni correnti (comprese le opzioni di prova)
-  sleepOf(pts) { const s = this.v.sleep; return sleepPlaces(pts, s.from, s.to, s.minPts, s.radius, this.hiddenNights(), s); },
+  sleepOf(pts) { const s = this.v.sleep; return sleepPlaces(pts, s.from, s.to, s.anchor, s.minHours, s.radius, this.hiddenNights(), s.merge); },
   hiddenNights() { return new Set(this.v.hidden.nights); },
   isPlaceHidden(lat, lon) { return this.v.hidden.places.some((h) => km(h, { lat, lon }) < 0.15); },
   reset(group) { const d = prefDefaults(); this.v[group] = d[group]; this.save(); },
@@ -149,13 +143,6 @@ function zoomWidthRows(g, label, maxPx) {
     `<div class="zwrow"><span>Zoom</span><input data-k="${g}.zooms.${i}" type="number" min="3" max="19" step="0.5" value="${o.zooms[i]}"><span>→</span><input data-k="${g}.widths.${i}" type="number" min="0.5" max="${maxPx}" step="0.5" value="${o.widths[i]}"><em>px</em></div>`).join("")}</div>`;
 }
 
-// Cursore dei ritocchi alla mappa, con il valore a destra
-function fxRange(k, label, min, max, step, unit) {
-  const v = Prefs.v.mapFx[k];
-  return `<label class="field fx"><span>${label}</span><input type="range" data-k="mapFx.${k}" min="${min}" max="${max}" step="${step}" value="${v}"><output data-out="${k}" data-unit="${unit}">${v}${unit}</output></label>`;
-}
-function fxLabels(root) { root.querySelectorAll("output[data-out]").forEach((o) => { o.textContent = Prefs.v.mapFx[o.dataset.out] + o.dataset.unit; }); }
-
 function field(label, k, attrs, hint) {
   return `<label class="field"><span>${label}${hint ? `<small>${hint}</small>` : ""}</span><input data-k="${k}" ${attrs}></label>`;
 }
@@ -172,7 +159,6 @@ document.addEventListener("toggle", (e) => {
   if (!d.matches || !d.matches("details[data-fold]")) return;
   const set = new Set(foldOpen());
   d.open ? set.add(d.dataset.fold) : set.delete(d.dataset.fold);
-  if (d.open && d.dataset.fold === "theme" && window.paintFxPreview) setTimeout(paintFxPreview, 60); // l'anteprima si disegna quando la sezione è visibile
   try { localStorage.setItem("mymap.folds", JSON.stringify([...set])); } catch {}
 }, true);
 
@@ -187,7 +173,7 @@ function presetBar(g) {
     <button class="secondary" data-pdel="${g}" ${cur ? "" : "disabled"}>Elimina</button>
   </div>`;
 }
-const presetGroupOf = (k) => { const g = k.split(".")[0]; return g === "theme" || g === "style" || g === "pal" || g === "mapStyle" || g === "mapFx" || g === "outline" ? "look" : ["hex", "heat", "route", "sleep"].includes(g) ? g : null; };
+const presetGroupOf = (k) => { const g = k.split(".")[0]; return g === "theme" || g === "mapStyle" || g === "outline" ? "look" : ["hex", "heat", "route", "sleep"].includes(g) ? g : null; };
 function clearPresetSel(k) { // modificando un valore a mano il gruppo non corrisponde più al preset scelto
   const g = presetGroupOf(k);
   if (!g || !presetSel[g]) return;
@@ -202,7 +188,7 @@ function applyPreset(g, name) {
   Prefs.groupSet(g, data);
   Prefs.save();
   buildPrefsUI();
-  if (g === "look") { Prefs.applyTheme(); Native.setTheme(Prefs.v.theme); if (window.setBase) setBase(); if (window.paintFxPreview) paintFxPreview(); }
+  if (g === "look") { Prefs.applyTheme(); Native.setTheme(Prefs.v.theme); if (window.setBase) setBase(); }
   Prefs.onChange && Prefs.onChange(g);
 }
 async function savePreset(g) {
@@ -236,15 +222,8 @@ function buildPrefsUI() {
   const themes = [["system", "Come il telefono"], ["light", "Chiaro"], ["dark", "Scuro"]]
     .map(([k, t]) => `<option value="${k}" ${v.theme === k ? "selected" : ""}>${t}</option>`).join("");
 
-  const routeModes = [["single", "Colore unico"], ["freq", "Per frequenza"]]
-    .map(([k, t]) => `<option value="${k}" ${v.route.mode === k ? "selected" : ""}>${t}</option>`).join("");
   const routePresets = Object.keys(HEAT_PRESETS).map((p) => `<option value="${p}" ${v.route.preset === p ? "selected" : ""}>${p[0].toUpperCase() + p.slice(1)}</option>`).join("") +
     `<option value="custom" ${v.route.preset === "custom" ? "selected" : ""}>Personalizzato</option>`;
-  const tintModes = [["multiply", "Moltiplica (scurisce)"], ["screen", "Schermo (schiarisce)"], ["overlay", "Sovrapponi"], ["color", "Colore (ricolora)"], ["normal", "Normale"]]
-    .map(([k, t]) => `<option value="${k}" ${v.mapFx.tintMode === k ? "selected" : ""}>${t}</option>`).join("");
-  const styles = [["glass", "Vetro"], ["classic", "Classico (vecchio)"]]
-    .map(([k, t]) => `<option value="${k}" ${v.style === k ? "selected" : ""}>${t}</option>`).join("");
-  const pals = PALETTES.map(([k, t]) => `<option value="${k}" ${v.pal === k ? "selected" : ""}>${t}</option>`).join("");
   const outlines = [["auto", "Automatico"], ["thin", "Sempre"], ["off", "Nessuno"]]
     .map(([k, t]) => `<option value="${k}" ${v.outline === k ? "selected" : ""}>${t}</option>`).join("");
   const mapStyles = Object.entries(MAP_STYLES)
@@ -253,48 +232,25 @@ function buildPrefsUI() {
   root.innerHTML =
     fold("theme", "Aspetto", `
       ${presetBar("look")}
-      <label class="field"><span>Stile<small>vetro (nuovo) o il vecchio stile</small></span>
-        <select data-k="style">${styles}</select></label>
-      <label class="field"><span>Colore<small>accento dello stile vetro</small></span>
-        <select data-k="pal">${pals}</select></label>
       <label class="field"><span>Tema<small>chiaro, scuro o quello impostato nel telefono</small></span>
         <select data-k="theme">${themes}</select></label>
       <label class="field"><span>Mappa<small>stile della mappa di base</small></span>
         <select data-k="mapStyle">${mapStyles}</select></label>
       <label class="field"><span>Contorno dei pannelli<small>linea sottile attorno a pannelli e pulsanti; automatico = nel tema chiaro</small></span>
         <select data-k="outline">${outlines}</select></label>
-      <h3>Ritocchi alla mappa</h3>
-      <p class="hint">Regolano i colori della mappa di base, qualunque stile tu abbia scelto. L'anteprima mostra il risultato.</p>
-      <div class="fxprev" id="fxprev"></div>
-      ${fxRange("hue", "Tonalità", -180, 180, 5, "°")}
-      ${fxRange("sat", "Saturazione", 0, 300, 5, "%")}
-      ${fxRange("bright", "Luminosità", 30, 170, 5, "%")}
-      ${fxRange("contrast", "Contrasto", 30, 170, 5, "%")}
-      ${fxRange("gray", "Grigio", 0, 100, 5, "%")}
-      ${fxRange("sepia", "Seppia", 0, 100, 5, "%")}
-      ${fxRange("invert", "Inversione", 0, 100, 5, "%")}
-      ${fxRange("blur", "Sfocatura", 0, 8, 0.5, " px")}
-      <label class="field"><span>Tinta<small>colore sovrapposto alla mappa; può rallentare i telefoni meno potenti</small></span><input type="color" data-k="mapFx.tint" value="${v.mapFx.tint}" class="colorbtn"></label>
-      ${fxRange("tintOpacity", "Intensità tinta", 0, 80, 5, "%")}
-      <label class="field"><span>Modo della tinta</span><select data-k="mapFx.tintMode">${tintModes}</select></label>
-      <button class="secondary" data-reset="mapFx">Azzera ritocchi</button>`) +
+`) +
 
     fold("route", "Percorsi · linee", `
       ${presetBar("route")}
-      <label class="field"><span>Stile<small>colore unico, oppure colori per frequenza come la heatmap</small></span>
-        <select data-k="route.mode">${routeModes}</select></label>
-      <label class="field"><span>Colore<small>solo con colore unico</small></span><input type="color" data-k="route.color" value="${v.route.color}" class="colorbtn"></label>
       ${zoomWidthRows("route", "Spessore", 20)}
-      ${field("Opacità", "route.opacity", `type="number" min="5" max="100" step="5" value="${v.route.opacity}"`, "% · solo con colore unico: bassa = i tratti ripetuti si scuriscono")}
-      ${field("Sfocatura", "route.blur", `type="number" min="0" max="40" step="1" value="${v.route.blur}"`, "px · solo per frequenza")}
-      ${field("Quantità di calore", "route.max", `type="number" min="1" max="200" step="1" value="${v.route.max}"`, "passaggi sovrapposti per il colore più caldo: più bassa = più caldo · solo per frequenza")}
-      ${field("Opacità minima", "route.minOpacity", `type="number" min="0" max="100" step="5" value="${v.route.minOpacity}"`, "% · solo per frequenza")}
-      ${field("Dettaglio", "route.detail", `type="number" min="0.5" max="8" step="0.5" value="${v.route.detail}"`, "px di semplificazione dei tratti: più alto = più semplice e leggero")}
-      <label class="field"><span>Gradiente<small>colori dal meno al più percorso · solo per frequenza</small></span>
+      ${field("Sfocatura", "route.blur", `type="number" min="0" max="40" step="0.5" value="${v.route.blur}"`, "px")}
+      ${field("Quantità di calore", "route.max", `type="number" min="1" max="200" step="1" value="${v.route.max}"`, "passaggi sovrapposti per il colore più caldo: più bassa = più caldo")}
+      ${field("Opacità minima", "route.minOpacity", `type="number" min="0" max="100" step="5" value="${v.route.minOpacity}"`, "%")}
+      ${field("Dettaglio", "route.detail", `type="number" min="0" max="8" step="0.5" value="${v.route.detail}"`, "px di semplificazione dei tratti: più alto = più semplice e leggero")}
+      <label class="field"><span>Gradiente<small>colori dal meno al più percorso</small></span>
         <select data-k="route.preset" id="route-preset">${routePresets}</select></label>
       <div class="colors">${v.route.colors.map((c, i) => `<input type="color" data-k="route.colors.${i}" value="${c}">`).join("")}</div>
       <div class="gradbar" id="routebar"></div>
-      <div class="routeprev" id="routeprev"></div>
       <button class="secondary" data-reset="route">Ripristina percorsi</button>`) +
 
     fold("hex", "Scratch map · esagoni", `
@@ -318,17 +274,12 @@ function buildPrefsUI() {
 
     fold("sleep", "Notti", `
       ${presetBar("sleep")}
-      <p class="hint">Una notte viene registrata se, tra queste ore (anche a cavallo della mezzanotte), ci sono almeno N punti entro il raggio scelto uno dall'altro. Il luogo è il centro di quei punti; le notti entro la distanza di unione (400 m) si contano nello stesso posto.</p>
-      <label class="field"><span>Dalle</span><select data-k="sleep.from">${hours(v.sleep.from)}</select></label>
-      <label class="field"><span>Alle</span><select data-k="sleep.to">${hours(v.sleep.to)}</select></label>
-      ${field("Punti minimi", "sleep.minPts", `type="number" min="1" max="500" step="1" value="${v.sleep.minPts}"`, "entro il raggio, per registrare la notte")}
-      ${field("Raggio", "sleep.radius", `type="number" min="20" max="5000" step="10" value="${v.sleep.radius}"`, "metri entro cui devono stare i punti")}
-      <p class="hint">Parametri di prova (0 = disattivato):</p>
-      ${field("Accuratezza massima", "sleep.accMax", `type="number" min="0" max="500" step="5" value="${v.sleep.accMax}"`, "metri: ignora i punti più imprecisi")}
-      ${field("Durata minima", "sleep.minSpan", `type="number" min="0" max="720" step="10" value="${v.sleep.minSpan}"`, "minuti tra il primo e l'ultimo punto del gruppo")}
-      ${field("Punti nella fascia centrale", "sleep.coreMin", `type="number" min="0" max="500" step="1" value="${v.sleep.coreMin}"`, "minimo di punti tra le due ore qui sotto")}
-      <label class="field"><span>Fascia centrale dalle</span><select data-k="sleep.coreFrom">${hours(v.sleep.coreFrom)}</select></label>
-      <label class="field"><span>Fascia centrale alle</span><select data-k="sleep.coreTo">${hours(v.sleep.coreTo)}</select></label>
+      <p class="hint">Si guarda dove eri fermo all'ora di controllo, al mattino: se la sosta che la comprende è lunga abbastanza, hai dormito lì (girare per strada non conta). Se a quell'ora non c'è una sosta, per esempio per poco segnale, vale la più lunga nella fascia notturna. Le notti entro la distanza di unione si contano nello stesso posto.</p>
+      <label class="field"><span>Fascia dalle</span><select data-k="sleep.from">${hours(v.sleep.from)}</select></label>
+      <label class="field"><span>Fascia alle</span><select data-k="sleep.to">${hours(v.sleep.to)}</select></label>
+      <label class="field"><span>Ora di controllo</span><select data-k="sleep.anchor">${hours(v.sleep.anchor)}</select></label>
+      ${field("Sosta minima", "sleep.minHours", `type="number" min="1" max="10" step="0.5" value="${v.sleep.minHours}"`, "ore fermo nello stesso posto")}
+      ${field("Raggio", "sleep.radius", `type="number" min="20" max="5000" step="10" value="${v.sleep.radius}"`, "metri entro cui si è considerati fermi")}
       ${field("Unione dei luoghi", "sleep.merge", `type="number" min="50" max="3000" step="50" value="${v.sleep.merge}"`, "metri: notti più vicine contano nello stesso posto")}
       <button class="secondary" data-reset="sleep">Ripristina notti</button>`) +
 
@@ -343,17 +294,11 @@ function buildPrefsUI() {
     fold("placeslist", "Posti salvati", `<div id="saved-places"></div>`);
   restoreFolds(document);
   paintGradbar();
-  paintRoutePreview();
   buildNamesCard();
-  if (window.paintFxPreview) setTimeout(paintFxPreview, 30);
   if (window.tuneRefresh) tuneRefresh();
 }
 
 // anteprima della linea dei percorsi con colore, spessore e opacità scelti
-function paintRoutePreview() {
-  const el = document.getElementById("routeprev"), r = Prefs.v.route;
-  if (el) el.innerHTML = `<svg viewBox="0 0 240 36" preserveAspectRatio="none"><path d="M6 26 C 50 4, 90 34, 130 14 S 200 6, 234 22" fill="none" stroke="${r.color}" stroke-width="${Prefs.widthAt('route', r.zooms[1])}" stroke-opacity="${r.opacity / 100}" stroke-linecap="round"/></svg>`;
-}
 
 function paintGradbar() {
   [["gradbar", "heat"], ["routebar", "route"]].forEach(([id, g]) => {
@@ -384,13 +329,10 @@ function bindPrefsUI() {
     setPath(Prefs.v, k, val);
     clearPresetSel(k);
     paintGradbar();
-    paintRoutePreview();
-    if (k.startsWith("mapFx.")) { fxLabels(root); if (window.applyMapFx) applyMapFx(); if (window.paintFxPreview) paintFxPreview(); }
-    if (k === "outline" || k === "style" || k === "pal") Prefs.applyTheme();
-    if (k === "theme") { Prefs.applyTheme(); Native.setTheme(val); if (window.setBase) setBase(); if (window.paintFxPreview) paintFxPreview(); }
-    if (k === "mapStyle" && window.setBase) { setBase(); if (window.paintFxPreview) paintFxPreview(); }
+    if (k === "outline") Prefs.applyTheme();
+    if (k === "theme") { Prefs.applyTheme(); Native.setTheme(val); if (window.setBase) setBase(); }
+    if (k === "mapStyle" && window.setBase) setBase();
     Prefs.save();
-    if (k.startsWith("mapFx.")) return; // i ritocchi si applicano subito alla mappa di base, senza ridisegnare i dati
     clearTimeout(prefsTimer);
     prefsTimer = setTimeout(() => Prefs.onChange && Prefs.onChange(k.split(".")[0]), 250);
   });

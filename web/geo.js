@@ -111,53 +111,69 @@ function fmtHoursLong(h) {
   return d > 365 ? fmtSpan(d) : d.toFixed(1) + " giorni";
 }
 
+// Due punti lontani (> 300 m) presi a più di un minuto l'uno dall'altro: in mezzo non si sa che strada si è fatta, quindi Percorsi
+// e Heatmap non li uniscono (una linea dritta attraverserebbe case e campi). Con un punto ogni pochi secondi non succede mai.
+const sparseStep = (a, b) => b.ts - a.ts > 60000 && km(a, b) > 0.3;
+
 // ---------- dove hai dormito ----------
-// Una notte viene registrata se, nella finestra notturna (default 23:00–09:00, a cavallo della mezzanotte), ci sono almeno
-// `minPts` punti (default 2) entro `radiusM` metri uno dall'altro. La notte porta la data della sera e il luogo è il centro del
-// gruppo di punti più numeroso. Le notti vicine (entro 400 m) si raggruppano nello stesso posto.
-// Finestra, punti minimi e raggio si regolano nelle impostazioni.
-// `opt` (tutti facoltativi, 0 = disattivato): accMax = ignora i punti con accuratezza peggiore (m); minSpan = durata minima del gruppo,
-// dal primo all'ultimo punto (minuti); coreMin = punti minimi nella fascia centrale coreFrom–coreTo (ore); merge = distanza sotto cui
-// due notti contano nello stesso posto (m, default 400).
-function sleepPlaces(pts, fromH, toH, minPts = 2, radiusM = 300, hidden = new Set(), opt = {}) {
-  const inWin = (h) => (fromH <= toH ? h >= fromH && h < toH : h >= fromH || h < toH);
-  const inCore = (h) => (opt.coreFrom <= opt.coreTo ? h >= opt.coreFrom && h < opt.coreTo : h >= opt.coreFrom || h < opt.coreTo);
-  const nights = new Map();
-  for (const p of pts) {
-    const d = new Date(p.ts), h = d.getHours();
-    if (!inWin(h)) continue;
-    if (opt.accMax > 0 && p.acc > opt.accMax) continue;
-    if (fromH > toH && h < toH) d.setDate(d.getDate() - 1); // dopo la mezzanotte: è la notte iniziata la sera prima
-    const k = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
-    (nights.get(k) || nights.set(k, []).get(k)).push(p);
-  }
-  const r = radiusM / 1000, found = [];
-  nights.forEach((all, key) => {
-    if (all.length < minPts) return;
-    const step = Math.ceil(all.length / 120), a = step > 1 ? all.filter((_, i) => i % step === 0) : all; // limita il lavoro nelle notti con molti punti
+// La notte porta la data della sera. Si guarda dove si era fermi verso le `anchor` (le 5) del mattino: se la sosta che comprende
+// quell'ora dura almeno `minHours` entro `radius` metri, lì si è dormito (una serata fuori finita a casa conta a casa; girare per
+// strada non conta). Se a quell'ora non c'è una sosta così (poco segnale, rientro tardi), vale la sosta più lunga nella fascia
+// from–to, purché di almeno `minHours`. Un buco senza punti fa parte della sosta se si riappare nello stesso posto entro 12 ore.
+// Le notti vicine (entro `merge` metri, default 400) si raggruppano nello stesso posto. `pts` è ordinato per tempo.
+const NIGHT_GAP_MS = 12 * 36e5;
+function sleepPlaces(pts, fromH, toH, anchorH = 5, minHours = 3, radiusM = 100, hidden = new Set(), merge = 400) {
+  const r = radiusM / 1000;
+  const firstAfter = (t) => { let a = 0, b = pts.length; while (a < b) { const m = (a + b) >> 1; if (pts[m].ts <= t) a = m + 1; else b = m; } return a; };
+  const near = (p, i, j) => km(p, pts[i]) <= r && Math.abs(pts[j].ts - pts[i].ts) <= NIGHT_GAP_MS;
+  // sosta che comprende l'istante t: si allunga avanti e indietro finché i punti restano attorno a quello di riferimento
+  const stayAt = (t) => {
+    const k = firstAfter(t) - 1;
+    if (k < 0 || k + 1 >= pts.length || pts[k + 1].ts - pts[k].ts > NIGHT_GAP_MS) return null;
+    const p = km(pts[k], pts[k + 1]) > r && pts[k + 1].ts - t < t - pts[k].ts ? pts[k + 1] : pts[k];
+    let i = k, j = k;
+    while (i > 0 && near(p, i - 1, i)) i--;
+    while (j + 1 < pts.length && near(p, j + 1, j)) j++;
+    return km(p, pts[i]) <= r ? { p, ms: pts[j].ts - pts[i].ts } : null;
+  };
+  // sosta più lunga tra t0 e t1 (contano solo le ore dentro la fascia)
+  const longest = (t0, t1) => {
     let best = null;
-    for (const p of a) {
-      const g = a.filter((q) => km(p, q) <= r);
-      if (!best || g.length > best.length) best = g;
+    for (let i = Math.max(0, firstAfter(t0) - 1); i < pts.length && pts[i].ts < t1;) {
+      const p = pts[i];
+      let j = i;
+      while (j + 1 < pts.length && near(p, j + 1, j)) j++;
+      const ms = Math.min(pts[j].ts, t1) - Math.max(p.ts, t0);
+      if (!best || ms > best.ms) best = { p, ms };
+      i = j + 1;
     }
-    if (!best || best.length < minPts) return;
-    const lat = best.reduce((x, q) => x + q.lat, 0) / best.length, lon = best.reduce((x, q) => x + q.lon, 0) / best.length;
-    if (opt.minSpan > 0 || opt.coreMin > 0) { // controlli extra su tutti i punti vicini al centro del gruppo
-      let t0 = Infinity, t1 = -Infinity, core = 0;
-      for (const q of all) {
-        if (km({ lat, lon }, q) > r) continue;
-        if (q.ts < t0) t0 = q.ts; if (q.ts > t1) t1 = q.ts;
-        if (opt.coreMin > 0 && inCore(new Date(q.ts).getHours())) core++;
+    return best;
+  };
+  const found = [];
+  if (pts.length > 1) {
+    const day = new Date(pts[0].ts), last = pts[pts.length - 1].ts;
+    day.setHours(0, 0, 0, 0);
+    day.setDate(day.getDate() - 1);
+    const at = (h, next) => { const d = new Date(day); d.setDate(d.getDate() + next); d.setHours(h, 0, 0, 0); return d.getTime(); };
+    for (; day.getTime() <= last; day.setDate(day.getDate() + 1)) {
+      const t0 = at(fromH, 0), t1 = at(toH, fromH > toH ? 1 : 0), anchor = at(anchorH, fromH > toH && anchorH < fromH ? 1 : 0);
+      // servono punti vicini alla fascia: senza, non si inventa una notte
+      const k = firstAfter(t0 - 36e5);
+      if (k >= pts.length || pts[k].ts > t1 + 36e5) continue;
+      let s = stayAt(anchor);
+      if (!s || s.ms < minHours * 36e5) {
+        const l = longest(t0, t1);
+        s = l && l.ms >= minHours * 36e5 ? l : null;
       }
-      if (opt.minSpan > 0 && t1 - t0 < opt.minSpan * 60000) return;
-      if (opt.coreMin > 0 && core < opt.coreMin) return;
+      if (!s) continue;
+      const d = new Date(day);
+      found.push({ key: d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(), lat: s.p.lat, lon: s.p.lon, ts: anchor });
     }
-    found.push({ key, lat, lon, ts: best[0].ts });
-  });
+  }
   const places = [];
   const shown = found.filter((n) => !hidden.has(n.key)); // le notti nascoste non contano ma restano nell'elenco
-  for (const n of shown.sort((x, y) => x.ts - y.ts)) {
-    let best = null, bd = (opt.merge || 400) / 1000;
+  for (const n of shown) {
+    let best = null, bd = merge / 1000;
     for (const pl of places) { const d = km(pl, n); if (d < bd) { bd = d; best = pl; } }
     if (!best) places.push(best = { lat: n.lat, lon: n.lon, nights: 0, first: n.ts, last: n.ts, sl: 0, so: 0, keys: [] });
     best.keys.push(n.key);

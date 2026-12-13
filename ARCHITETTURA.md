@@ -53,7 +53,7 @@ Google Play Services né librerie HTTP/JSON esterne.
 
 | File | Ruolo |
 |---|---|
-| `index.html`, `style.css`, `glass.css` | Struttura e stile. `style.css` è lo stile *classico* (tema chiaro, o scuro in scala di grigi). `glass.css` (con `figtree.woff2`) è lo stile *vetro*, di partenza: agisce solo con `<html data-style="glass">`, rimappa le variabili di `style.css` (`--bg`, `--surface`, `--accent`…) su quelle della palette (`--g0..g2`, `--acc`, `--onacc`, `--ink`, `--mute`…) e ridisegna schede, testate `details.fold`, pulsanti, campi, chip, `nav` e fogli. Colore = `data-pal` (8 palette, chiare e scure), tema = `data-theme`. Lo script in `index.html` imposta `data-style`/`data-pal` prima del disegno; `Prefs.applyTheme()` li riapplica e manda alle barre di sistema il colore `--bg` (`Native.setBars`). Impostazioni `Prefs.v.style` (`glass`/`classic`) e `Prefs.v.pal`, nel gruppo preset `look`. |
+| `index.html`, `style.css` | Struttura e stile (tema chiaro, o scuro in scala di grigi). |
 | `app.js` | Mappa Leaflet, viste (Scratch, Heatmap, Percorsi, Luoghi, Punti) scelte con targhette verticali a destra, pannello di personalizzazione della vista corrente, filtro del periodo, pannello dati, tracker. |
 | `stats.js` | Scheda Statistiche (sezioni comprimibili incluse). |
 | `geo.js`, `places.js` | Calcoli geografici (esagoni, notti, visite) e nomi dei luoghi (OpenStreetMap Nominatim + nomi dati dall'utente). |
@@ -69,7 +69,7 @@ Viste della mappa e dati mostrati nel pannello in basso:
 |---|---|---|
 | Scratch | mappa coperta con esagoni "grattati" dove sei stato | esagoni grattati, diametro, stati visitati e percentuale |
 | Heatmap | calore dei punti | i 3 posti più visitati e l'elenco completo |
-| Percorsi | tracce (colore unico o per frequenza) | spostamenti di un giorno con cambio giorno (e filtro sul giorno) |
+| Percorsi | tracce colorate per frequenza | spostamenti di un giorno con cambio giorno (e filtro sul giorno) |
 | Luoghi (sperimentale, `drawBoth`) | Notti e Posti insieme: pallini e rombi sulla stessa mappa (caselle Notti/Posti in `bothShow`, salvate in `mymap.bothShow`; celle di fusione 32 px invece di 15/14) | notti, luoghi di notte, posti, visite, i due elenchi |
 | Punti (di prova, `drawPoints`) | tutti i punti puliti su una tela propria (`L.Layer` con un `<canvas>` nell'overlayPane; proiezione Mercatore a mano, solo i punti visibili, uno ogni 3 px; ridisegno a ogni `moveend`) e le notti rilevate; il tocco mostra il punto più vicino | conteggio, filtro per ora e accuratezza (`ptOpt`, salvato in `mymap.ptView`), colore per ora, notti sì/no |
 
@@ -80,9 +80,9 @@ Viste della mappa e dati mostrati nel pannello in basso:
 | Stato e punti | `getStatus` (versione, totale, da sincronizzare, ultima sync, tracking), `getPoints` (tutti i punti in binario compatto base64: ts in secondi, lat e lon ×1e6, accuratezza), `getConfig` |
 | Tracking | `startTracking`, `stopTracking`, `syncNow`, `requestIgnoreBattery`, `getHealth`, `getTrackerConfig`, `setTrackerConfig`, `openAppSettings` |
 | Posizione | `getLocation` (ultima nota), `requestFix(id, save)` (posizione fresca, opzionalmente salvata come punto) |
-| Account | `getSession`, `loginEmail`, `loginGoogle`, `cancelGoogle`, `useLocal`, `logout`, `changePassword`, `resetPassword`, `deleteAccount(id)` (in `account.js` dopo due conferme: parola ELIMINA e finestra finale; DELETE sull'utente: PocketBase cancella a cascata i suoi punti; poi svuota punti e account locali) |
+| Account | `getSession`, `loginEmail`, `reloginPassword` (nuovo accesso quando `getStatus().authError` è true, cioè il server ha rifiutato le credenziali: non tocca i punti), `loginGoogle`, `cancelGoogle`, `useLocal`, `logout`, `changePassword`, `resetPassword`, `deleteAccount(id)` (in `account.js` dopo due conferme: parola ELIMINA e finestra finale; DELETE sull'utente: PocketBase cancella a cascata i suoi punti; poi svuota punti e account locali) |
 | Profilo | `pullSettings(id)`, `pushSettings(id, json)` |
-| Interfaccia | `setTheme` (colora le barre di sistema), `setBars(#RRGGBB)` (colore di fondo dello stile in uso per barre e WebView, `Prefs.barColor`), `haptic(kind)` (tap, ok, error; `Vibrator`: ampiezza o durata scalate con `HAPTIC_SCALE` = 0,684 secondo il motore; senza motore, feedback di sistema), `exportData(formato)` |
+| Interfaccia | `setTheme` (colora le barre di sistema), `setBars(#RRGGBB)` (colore di fondo del tema per barre e WebView, `Prefs.barColor`), `haptic(kind)` (tap, ok, error; `Vibrator`: ampiezza o durata scalate con `HAPTIC_SCALE` = 0,684 secondo il motore; senza motore, feedback di sistema), `exportData(formato)` |
 
 I risultati asincroni tornano con `window.__nativeResult(id, risposta)` (profilo, posizione) o `window.__authResult(...)` (accesso).
 
@@ -115,14 +115,17 @@ I risultati asincroni tornano con `window.__nativeResult(id, risposta)` (profilo
   Scratch, Luoghi e Punti usano tutti i punti.
 - **Km (`moveSteps`).** Passi tra punti consecutivi entro 20 minuti, scartando < 10 m, > 30 km e > 250 km/h. Calcolati sempre su tutti
   i punti del filtro, così sono uguali in ogni vista.
-- **Notti (`sleepPlaces`; `Prefs.sleepOf` la chiama con le impostazioni).** Parametri di prova in `Prefs.v.sleep` (0 = disattivato): `accMax` (scarta punti imprecisi), `minSpan` (durata minima del gruppo), `coreMin`/`coreFrom`/`coreTo` (punti minimi nella fascia centrale), `merge` (distanza di unione dei luoghi, default 400 m); i controlli extra usano tutti i punti entro il raggio dal centro del gruppo. Le viste Notti e Posti separate sono state tolte (restano Luoghi e Punti; le viste salvate `sleep`/`places` diventano `both`). Finestra 23–09 (a cavallo della mezzanotte, la notte porta la data della sera); serve un gruppo di almeno
-  `minPts` punti entro `radius` metri; luogo = centro del gruppo più numeroso; notti entro 400 m nello stesso posto. Per le notti con
-  molti punti si campionano al massimo ~120 punti. Le preferenze hanno una versione (`sleep.v`): cambiando la formula si azzerano.
+- **Notti (`sleepPlaces`; `Prefs.sleepOf` la chiama con le impostazioni).** Per ogni sera si guarda la sosta che comprende l'ora di
+  controllo (`anchor`, 05:00) del mattino dopo: punti entro `radius` (100 m) da quello di riferimento, buchi fino a 12 ore se si riappare
+  nello stesso posto. Se dura meno di `minHours` (3) vale la sosta più lunga nella fascia `from`–`to` (23–06), con la stessa durata
+  minima. Senza punti intorno alla fascia non si registra niente. Notti entro `merge` (400 m) nello stesso posto. La formula ha una
+  versione (`sleep.v`, ora 3): valori e preset salvati con una versione precedente si scartano.
 - **Posti (`visitPlaces`).** Episodi di almeno 20 minuti con i punti entro 150 m dal primo (buchi fino a 3 ore); posti entro 150 m uniti.
 - **Scratch.** Diametro degli esagoni da tre coppie zoom → diametro (`prefs.hex = { zooms, diams }`, interpolazione logaritmica in `Prefs.hexDiam`, arrotondata a due cifre; `hexAdopt` converte il vecchio formato con un valore per zoom); nel tema scuro la coperta è grigia chiara con un filo luminoso attorno alle zone grattate; `softOutlines` unisce gli esagoni adiacenti, toglie i lati
   condivisi, concatena i lati rimasti in anelli e arrotonda gli angoli con raccordi di Bézier (30% del lato).
-- **Percorsi.** Tratti spezzati dove mancano dati per più di 5 minuti, semplificati allo zoom corrente con Ramer–Douglas–Peucker
-  (tolleranza `detail` px) e memorizzati per zoom; si disegnano solo i tratti visibili. Stile *per frequenza*: i tratti si sommano su
+- **Percorsi.** Tratti spezzati dove mancano dati per più di 5 minuti o tra due punti radi (`sparseStep`: oltre 300 m e oltre un minuto,
+  usata anche dall'interpolazione della Heatmap; i km li contano lo stesso), semplificati allo zoom corrente con Ramer–Douglas–Peucker
+  (tolleranza `detail` px) e memorizzati per zoom; si disegnano solo i tratti visibili. I tratti si sommano su
   una tela (ogni passaggio aggiunge 1/`max` di opacità), sfocatura con compensazione del picco, colori dal gradiente (`heatPalette`).
 - **Heatmap.** I punti si accorpano in celle di pochi pixel (raggio/3) con peso = numero di punti; i punti intermedi tra due fix si
   fanno solo quanto serve allo zoom. Spessore e raggio hanno tre livelli di zoom con interpolazione (`Prefs.widthAt`).
@@ -144,10 +147,10 @@ I risultati asincroni tornano con `window.__nativeResult(id, risposta)` (profilo
 - **Pannello dati comprimibile.** `#panel-fold` (freccia in cima a `#panel`) attiva la classe `folded`, che nasconde il contenuto; stato in `localStorage` (`mymap.panelFold`).
 - **Gruppi.** Notti e Posti fondono i marcatori vicini sullo schermo (~60 px) in gruppi, ricalcolati a ogni zoom.
 - **Mappa di base.** `MAP_STYLES` in `prefs.js` (otto stili) e `baseLayers` in `app.js`; i filtri di colore sono classi CSS sul livello
-  delle tessere (`tiles-*`), i ritocchi dell'utente (`mapFx`) sono filtri sul solo pannello delle tessere e, per la tinta, un filtro SVG
-  (`#maptint`). Le tessere Esri arrivano senza chiave; lo stile "National Geographic" ha risoluzione nativa fino a zoom 12.
+  delle tessere (`tiles-*`), sul pannello delle tessere c'è poi un filtro fisso
+  (`MAP_FILTER` in `app.js`: saturazione 150%, contrasto 95%). Le tessere Esri arrivano senza chiave; lo stile "National Geographic" ha risoluzione nativa fino a zoom 12.
 - **Durate (`fmtSpan`, `fmtCount`, `fmtHoursLong`).** Oltre 365 giorni, anni, mesi e giorni (anno 365 giorni, mese 365/12).
-- **Impostazioni e preset.** `Prefs.v` (esagoni, heatmap, notti, percorsi, tema, stile mappa, ritocchi, vista, preset, nomi) vive in
+- **Impostazioni e preset.** `Prefs.v` (esagoni, heatmap, notti, percorsi, tema, stile mappa, vista, preset, nomi) vive in
   `localStorage`; con un account sul server `profile.js` la salva nel campo `settings` dell'utente (vince la modifica più recente, ora
   in `mymap.profile_t`; su un'installazione nuova o con un altro account, cioè se `mymap.profile_ok` non coincide con `url|email`, vince sempre il server; nessun invio finché il profilo non è stato letto). I preset hanno cinque gruppi: `hex`, `heat`, `route`, `sleep`, `look` (tema, mappa e ritocchi).
 

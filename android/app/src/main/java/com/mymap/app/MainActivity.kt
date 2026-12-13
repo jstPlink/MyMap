@@ -168,6 +168,7 @@ class MainActivity : Activity() {
                 .put("version", info.versionName).put("build", info.longVersionCode)
                 .put("total", total).put("pending", pending)
                 .put("lastSync", prefs.lastSync).put("tracking", prefs.tracking)
+                .put("authError", prefs.mode == "server" && prefs.authError)
                 .toString()
         }
 
@@ -240,6 +241,26 @@ class MainActivity : Activity() {
                     prefs.serverUrl = old[0]; prefs.email = old[1]; prefs.password = old[2]; prefs.token = old[3]; prefs.userId = old[4]
                 }
                 finishAuth(err)
+            }.start()
+        }
+
+        /**
+         * Nuovo accesso all'account già collegato, quando il server rifiuta le credenziali salvate. Non cancella nulla: i punti in
+         * attesa partono subito dopo. Risultato in window.__authResult({ok, error}).
+         */
+        @JavascriptInterface
+        fun reloginPassword(password: String) {
+            Thread {
+                val oldPassword = prefs.password
+                val err = try {
+                    prefs.password = password
+                    Api(prefs).loginMessage()
+                } catch (e: Exception) {
+                    "Errore di rete: ${e.message}"
+                }
+                if (err != null) prefs.password = oldPassword else SyncWorker.enqueue(this@MainActivity)
+                val r = JSONObject().put("ok", err == null).put("error", err ?: "")
+                runOnUiThread { web.evaluateJavascript("window.__authResult($r)", null) }
             }.start()
         }
 

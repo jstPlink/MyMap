@@ -16,52 +16,14 @@ function baseLayers(m) {
   layers[0].bringToBack();
   return layers;
 }
+// colori della mappa di base: un filtro fisso sul solo livello delle tessere (nomi, percorsi e marcatori restano com'erano)
+const MAP_FILTER = "saturate(150%) contrast(95%)";
 function setBase() {
   base.forEach((l) => map.removeLayer(l));
   base = baseLayers(map);
-  applyMapFx();
+  map.getPane("tilePane").style.filter = MAP_FILTER;
 }
 
-// Ritocchi alla mappa di base (cursori in Aspetto): filtri CSS sul solo livello delle tessere (nomi, percorsi e marcatori restano
-// com'erano) e, per la tinta, un filtro SVG che mescola un colore con l'immagine.
-function mapFxFilter() {
-  const f = Prefs.v.mapFx, p = [];
-  if (f.hue) p.push(`hue-rotate(${f.hue}deg)`);
-  if (f.sat !== 100) p.push(`saturate(${f.sat}%)`);
-  if (f.bright !== 100) p.push(`brightness(${f.bright}%)`);
-  if (f.contrast !== 100) p.push(`contrast(${f.contrast}%)`);
-  if (f.gray) p.push(`grayscale(${f.gray}%)`);
-  if (f.sepia) p.push(`sepia(${f.sepia}%)`);
-  if (f.invert) p.push(`invert(${f.invert}%)`);
-  if (f.blur) p.push(`blur(${f.blur}px)`);
-  if (f.tintOpacity > 0) {
-    $("tint-flood").setAttribute("flood-color", f.tint);
-    $("tint-flood").setAttribute("flood-opacity", f.tintOpacity / 100);
-    $("tint-blend").setAttribute("mode", f.tintMode);
-    p.push("url(#maptint)");
-  }
-  return p.join(" ");
-}
-function applyMapFx() { map.getPane("tilePane").style.filter = mapFxFilter(); }
-
-// Anteprima dei ritocchi: una mini mappa nelle impostazioni, con lo stesso stile e gli stessi filtri, centrata dove stai guardando
-let fxMap = null, fxBase = [];
-function paintFxPreview() {
-  const el = document.getElementById("fxprev");
-  if (!el || !el.offsetParent) return; // sezione chiusa o scheda nascosta
-  if (fxMap && fxMap.getContainer() !== el) { fxMap.remove(); fxMap = null; fxBase = []; } // le impostazioni sono state ricostruite
-  if (!fxMap) {
-    fxMap = L.map(el, { zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false, touchZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, zoomSnap: 0.1 });
-    fxMap.createPane("labels").style.zIndex = 450;
-    fxMap.getPane("labels").style.pointerEvents = "none";
-  }
-  fxMap.invalidateSize();
-  fxBase.forEach((l) => fxMap.removeLayer(l));
-  fxBase = baseLayers(fxMap);
-  const c = map.getCenter();
-  fxMap.setView(c, Math.max(9, Math.min(15, map.getZoom())), { animate: false });
-  fxMap.getPane("tilePane").style.filter = mapFxFilter();
-}
 setBase();
 const layer = L.layerGroup().addTo(map);
 const meLayer = L.layerGroup().addTo(map);
@@ -307,13 +269,15 @@ function heatPalette(colors) {
 // Percorsi: la traccia si spezza dove c'è un buco di più di 5 minuti. Ogni tratto si semplifica (RDP, "Dettaglio" in px) allo zoom
 // corrente: da lontano restano pochi vertici, da vicino il dettaglio pieno. Si disegnano solo i tratti visibili; i puntini
 // isolati (soste) compaiono solo da zoom 12. I tratti semplificati si ricordano per zoom, così spostare la mappa è leggero.
-// Due stili: colore unico (linee vettoriali) oppure per frequenza, con gli stessi controlli della heatmap: i tratti si sommano
-// su una tela (ogni passaggio aggiunge opacità), si sfoca e si colora con il gradiente; più passaggi = più caldo.
+// Si colorano per frequenza, con gli stessi controlli della heatmap: i tratti si sommano su una tela (ogni passaggio aggiunge
+// opacità), si sfoca e si colora con il gradiente; più passaggi = più caldo.
 function drawRoutes(pts) {
   let dist = 0;
   const segs = []; let cur = [];
   pts.forEach((p, i) => {
-    if (i && p.ts - pts[i - 1].ts > 5 * 60000) { segs.push(cur); cur = []; } else if (i) dist += km(pts[i - 1], p);
+    const prev = pts[i - 1], gap = i && p.ts - prev.ts > 5 * 60000;
+    if (i && !gap) dist += km(prev, p); // i km contano anche dove la linea non si disegna
+    if (gap || (i && sparseStep(prev, p))) { segs.push(cur); cur = []; }
     cur.push(p);
   });
   if (cur.length) segs.push(cur);
@@ -333,7 +297,7 @@ function drawRoutes(pts) {
     return out;
   };
 
-  // stile per frequenza: tela con i tratti sommati -> sfocatura -> colori del gradiente
+  // tela con i tratti sommati -> sfocatura -> colori del gradiente
   const freqLayer = (lines, R) => {
     const size = map.getSize(), sc = Math.min(2, window.devicePixelRatio || 1), W = Math.round(size.x * sc), Hh = Math.round(size.y * sc);
     if (!W || !Hh) return L.layerGroup(); // mappa nascosta (altra scheda): niente da disegnare, si ridisegna al ritorno
@@ -375,19 +339,11 @@ function drawRoutes(pts) {
     }))();
   };
 
-  const paint = (linesOnly) => { // linesOnly: nella vista Mix si disegnano sempre le linee, anche con lo stile per frequenza
+  const paint = () => {
     const R = { ...Prefs.v.route, weight: Prefs.widthAt("route", map.getZoom()) }, z = Math.round(map.getZoom()), bn = map.getBounds().pad(0.5); // spessore per lo zoom attuale
     const S = bn.getSouth(), N = bn.getNorth(), W = bn.getWest(), E = bn.getEast();
     const vis = simplified(z).filter((t) => { const g = t.g; return !(g.c < S || g.a > N || g.d < W || g.b > E); });
-    if (R.mode === "freq" && !linesOnly) {
-      freqLayer(vis.filter((t) => t.line).map((t) => t.line), R).addTo(layer);
-      return;
-    }
-    let dots = 0;
-    for (const t of vis) {
-      if (t.line) L.polyline(t.line, { color: R.color, weight: R.weight, opacity: R.opacity / 100, renderer: canvas, interactive: false, smoothFactor: 0 }).addTo(layer);
-      else if (z >= 12 && dots < 1500) { L.circleMarker(t.dot, { radius: Math.max(2, R.weight), color: R.color, weight: 1, fillOpacity: .8, renderer: canvas, interactive: false }).addTo(layer); dots++; }
-    }
+    freqLayer(vis.filter((t) => t.line).map((t) => t.line), R).addTo(layer);
   };
   repaint = () => { layer.clearLayers(); paint(); };
   return { fit: bbox(pts), paint, info: "" };
@@ -413,7 +369,7 @@ function drawHeat(pts) {
     for (const p of pts) {
       const inside = bn.contains([p.lat, p.lon]), prevInside = q && bn.contains([q.lat, q.lon]);
       if (inside) add(p.lat, p.lon);
-      if (q && stepKm && (inside || prevInside) && p.ts - q.ts <= 20 * 60000) {
+      if (q && stepKm && (inside || prevInside) && p.ts - q.ts <= 20 * 60000 && !sparseStep(q, p)) {
         const d = km(q, p);
         if (d >= stepKm * 1.5 && d <= 30) {
           const steps = Math.min(60, Math.floor(d / stepKm));
@@ -564,7 +520,7 @@ function drawSleep(pts, cellPx = 15) {
     ? "Tutte le notti del periodo sono nascoste: le rimostri da Notti salvate (pulsante con i cursori)."
     : n
     ? sumHtml([[nights.toLocaleString("it-IT"), "notti trovate"], [n.toLocaleString("it-IT"), "luoghi diversi"], [top.toLocaleString("it-IT"), "notti nel luogo principale"]]) + '<button class="chip" id="list-nights">Elenco notti e luoghi</button>'
-    : `Nessuna notte rilevata nel periodo: servono almeno ${Prefs.v.sleep.minPts} punti entro ${Prefs.v.sleep.radius} m tra le ${String(Prefs.v.sleep.from).padStart(2, "0")}:00 e le ${String(Prefs.v.sleep.to).padStart(2, "0")}:00.`;
+    : `Nessuna notte rilevata nel periodo: serve una sosta di almeno ${Prefs.v.sleep.minHours} ore entro ${Prefs.v.sleep.radius} m, di notte.`;
   lastLists.sleep = sl;
   return { fit: sl.places.map((p) => [p.lat, p.lon]), paint, info, nights, n };
 }
@@ -1100,7 +1056,7 @@ function openTune(on) {
   $("psheet").hidden = !on;
   $("mapwrap").classList.toggle("tuning", on);
   $("tune").classList.toggle("on", on);
-  if (on) { tuneRefresh(); $("psheet").scrollTop = 0; setTimeout(() => window.paintFxPreview && paintFxPreview(), 80); }
+  if (on) { tuneRefresh(); $("psheet").scrollTop = 0; }
   setTimeout(() => map.invalidateSize(), 50);
 }
 $("tune").onclick = () => openTune($("psheet").hidden);
@@ -1171,8 +1127,10 @@ function refreshStatus() {
   $("t-sync").textContent = s.lastSync;
   $("toggle").textContent = s.tracking ? "Ferma tracking" : "Avvia tracking";
   $("toggle").classList.toggle("danger", s.tracking);
+  $("authwarn").hidden = $("re-form").hidden = !s.authError;
   refreshHealth();
 }
+$("authwarn").onclick = () => { show("settings"); const d = document.querySelector('details[data-fold="account"]'); if (d) { d.open = true; d.scrollIntoView(); } };
 // ---------- salute del tracking e frequenza dei punti ----------
 const agoText = (ms) => { const m = Math.round(ms / 60000); return m < 1 ? "adesso" : m < 60 ? `${m} min fa` : m < 1440 ? `${(m / 60).toFixed(1)} h fa` : `${Math.round(m / 1440)} giorni fa`; };
 function trackHealth() {
@@ -1274,7 +1232,7 @@ setInterval(() => { if ($("view-settings").classList.contains("active")) refresh
 // preferenze (esagoni, heatmap, notti, nomi): ogni modifica ridisegna la mappa
 buildPrefsUI();
 bindPrefsUI();
-Prefs.onChange = (g) => { if (g === "mapFx") { applyMapFx(); return; } statsFor = ""; render(false); };
+Prefs.onChange = (g) => { statsFor = ""; render(false); };
 Prefs.applyTheme();
 Native.setTheme(Prefs.v.theme); // l'app lo ricorda per colorare le barre di sistema prima che la pagina si carichi
 

@@ -143,6 +143,19 @@ function refreshAccount() {
   }
 }
 
+// Nuovo accesso quando il server rifiuta le credenziali salvate: i punti in attesa restano dove sono
+$("re-go").onclick = async () => {
+  const pw = $("re-pw").value, say = (t, err) => { $("re-msg").textContent = t; $("re-msg").classList.toggle("err", !!err); };
+  if (!pw) return say("Scrivi la password", true);
+  say("Accesso in corso…");
+  $("re-go").disabled = true;
+  const r = await Native.relogin(pw);
+  $("re-go").disabled = false;
+  if (!r.ok) return say(r.error, true);
+  $("re-pw").value = ""; say("");
+  refreshStatus();
+};
+
 // Cambio password: solo per gli account con email (con Google non c'è una password)
 function pcSay(t, err) { $("pc-msg").textContent = t; $("pc-msg").classList.toggle("err", !!err); }
 $("pc-open").onclick = () => {

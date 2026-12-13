@@ -10,21 +10,18 @@
   // tema: scelta dell'utente (chiaro/scuro) o, se "come il telefono", quello del telefono (l'app lo passa come ?sys=0/1)
   (function () {
     var t = "dark";
-    var o = "auto", st = "glass", pal = "grafite";
-    try { var pr = JSON.parse(localStorage.getItem("mymap.prefs") || "{}"); t = pr.theme || "dark"; o = pr.outline === "thin" || pr.outline === "off" ? pr.outline : "auto"; st = pr.style === "classic" ? "classic" : "glass"; pal = typeof pr.pal === "string" ? pr.pal : "grafite"; } catch (e) {}
+    var o = "auto";
+    try { var pr = JSON.parse(localStorage.getItem("mymap.prefs") || "{}"); t = pr.theme || "dark"; o = pr.outline === "thin" || pr.outline === "off" ? pr.outline : "auto"; } catch (e) {}
     var m = /[?&]sys=(\d)/.exec(location.search);
     var sys = m ? m[1] === "1" : matchMedia("(prefers-color-scheme: dark)").matches;
     var dark = t === "dark" || (t === "system" && sys);
     document.documentElement.dataset.theme = dark ? "dark" : "light";
     document.documentElement.dataset.outline = o === "thin" ? "thin" : o === "off" ? "none" : "thin"; // contorno dei pannelli (Aspetto)
-    document.documentElement.dataset.style = st; // stile: glass (vetro) o classic (vecchio); glass.css agisce solo con glass
-    document.documentElement.dataset.pal = pal; // colore dello stile vetro
   })();
 </script>
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="web.css">
-<link rel="stylesheet" href="glass.css">
 </head>
 <body>
 <div id="app">
@@ -47,6 +44,7 @@
         <div class="filters chips2 row2">
           <div class="qfs"><button class="chip qf" data-qf="today">Oggi</button><button class="chip qf" data-qf="7">7 giorni</button><button class="chip qf" data-qf="all">Sempre</button></div>
           <button id="trackwarn" class="chip warn" hidden>&#9888; Tracking fermo</button>
+          <button id="authwarn" class="chip warn" hidden>&#9888; Invio fermo: accedi</button>
         </div>
       </div>
 
@@ -133,6 +131,12 @@
     </div></details>
     <details class="card fold" data-fold="account"><summary>Account</summary><div class="foldbody">
       <div id="acct-info"></div>
+      <div id="re-form" hidden>
+        <p class="msg wrap err">Il server non accetta più l'accesso: i punti restano sul telefono finché non accedi di nuovo.</p>
+        <input id="re-pw" type="password" placeholder="Password" autocomplete="current-password">
+        <button id="re-go">Accedi di nuovo</button>
+        <p class="msg wrap" id="re-msg"></p>
+      </div>
       <button id="pc-open" class="secondary" hidden>Cambia password</button>
       <div id="pc-form" hidden>
         <input id="pc-old" type="password" placeholder="Password attuale" autocomplete="current-password">
@@ -164,13 +168,6 @@
 </div>
 
 <!-- filtro SVG per la tinta sulla mappa di base (colore e modo si aggiornano da app.js) -->
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-  <filter id="maptint" color-interpolation-filters="sRGB">
-    <feFlood id="tint-flood" flood-color="#3b82f6" flood-opacity="0" result="tint"/>
-    <feBlend id="tint-blend" in="tint" in2="SourceGraphic" mode="multiply"/>
-  </filter>
-</defs></svg>
-
 <div id="login" hidden>
   <div class="login-card">
     <div class="logo big"></div>

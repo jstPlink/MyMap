@@ -35,6 +35,7 @@ const Native = (() => {
       battery: () => real.requestIgnoreBattery(),
       session: () => JSON.parse(real.getSession()),
       loginEmail: (c) => new Promise((res) => { authPending = res; real.loginEmail(JSON.stringify(c)); }),
+      relogin: (password) => new Promise((res) => { authPending = res; real.reloginPassword(password); }),
       pullSettings: () => ask((id) => real.pullSettings(id)),
       pushSettings: (json) => ask((id) => real.pushSettings(id, json)),
       changePassword: (c) => new Promise((res) => { authPending = res; real.changePassword(JSON.stringify(c)); }),
