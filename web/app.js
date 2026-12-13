@@ -1063,20 +1063,31 @@ $("tune").onclick = () => openTune($("psheet").hidden);
 $("p-close").onclick = () => openTune(false);
 showModeUI();
 
-let lastLoad = 0, lastSeen = -1;
+let lastLoad = 0, lastSeen = -1, loading = null, failedAt = 0;
 // ogni 4 s controlla se ci sono punti nuovi: ricarica quando il numero smette di crescere (scarico finito) o dopo un minuto
 setInterval(() => {
   if (!$("view-map").classList.contains("active") || !points.length && loadedTotal === -1 && session && session.mode === "none") return;
   const t = Native.status().total;
-  if (t !== loadedTotal && (t === lastSeen || Date.now() - lastLoad > 60000)) loadPoints();
+  if (!loading && Date.now() - failedAt > 30000 && t !== loadedTotal && (t === lastSeen || Date.now() - lastLoad > 60000)) loadPoints();
   lastSeen = t;
 }, 4000);
 
-async function loadPoints() {
+// Un solo caricamento alla volta: nel web il primo può durare minuti, e ripartire da capo ogni 4 secondi intaserebbe il server.
+function loadPoints() {
+  return loading || (loading = readPoints().finally(() => { loading = null; $("loadpill").hidden = true; }));
+}
+// nel web: avanzamento dello scarico (solo quando i punti da prendere sono tanti)
+window.onWebProgress = (n, total) => {
+  if (n < 2000 || n >= total) return;
+  $("loadpill").textContent = `Scarico i punti: ${n.toLocaleString("it-IT")} di ${total.toLocaleString("it-IT")}`;
+  $("loadpill").hidden = false;
+};
+
+async function readPoints() {
   lastLoad = Date.now();
   const total = Native.status().total;
   if (total === loadedTotal && points.length) return; // niente ricarico se non ci sono punti nuovi
-  try { points = clean(await Native.points()); } catch (e) { console.warn("punti non caricati", e); return; } // web: rete assente o accesso scaduto
+  try { points = clean(await Native.points()); } catch (e) { console.warn("punti non caricati", e); failedAt = Date.now(); return; } // web: rete assente o accesso scaduto
   loadedTotal = Native.isWeb ? Native.status().total : total; // nel web il totale lo conosce solo il caricamento stesso
   movePts = thin(dropCoarse(points.filter((p) => !isStay(p))), 15, 5 * 60000);
   locate(); drawMe();

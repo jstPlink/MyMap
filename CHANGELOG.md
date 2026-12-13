@@ -4,6 +4,12 @@ Versione app in `android/app/build.gradle.kts` (`versionName` e `versionCode`).
 Ad ogni rilascio: alzare `versionCode` di 1, aggiornare `versionName` e aggiungere una voce qui.
 La versione è mostrata in cima alla schermata dell'app.
 
+## 0.35.3 (build 104) - 2026-12-13
+- **Sito su schermo largo**: l'elenco degli spostamenti del giorno si vede per intero, non più in una finestrella di tre righe (scorre la colonna di sinistra).
+
+## 0.35.2 (build 103) - 2026-12-13
+- **Sito: i punti si vedono di nuovo** anche con centinaia di migliaia di punti. Prima il download ripartiva ogni pochi secondi mentre era ancora in corso e intasava il server. Ora ce n'è uno solo alla volta, a blocchi da 1.000 presi in ordine di tempo, con nuovi tentativi e un contatore sulla mappa.
+
 ## 0.35.1 (build 102) - 2026-12-13
 - **La pulizia dei punti vale anche per il server**: i punti che togli si cancellano anche lì (senza rete, alla sincronizzazione successiva), così telefono e server restano uguali. La conferma ora avvisa che non si può annullare.
 

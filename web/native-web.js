@@ -16,7 +16,7 @@ function isPocketBaseHost() {
 
 function makeWebNative() {
   const AUTH_KEY = "mymap.web";
-  const PER_PAGE = 500, PARALLEL = 6;
+  const PER_PAGE = 1000, PARALLEL = 4, SLICES = 48;
   const state = { total: 0 };
   const readAuth = () => { try { return JSON.parse(localStorage.getItem(AUTH_KEY) || "null") || {}; } catch { return {}; } };
   const writeAuth = (a) => { try { a ? localStorage.setItem(AUTH_KEY, JSON.stringify(a)) : localStorage.removeItem(AUTH_KEY); } catch {} };
@@ -49,23 +49,46 @@ function makeWebNative() {
   const idbSet = async (k, v) => { try { const d = await idb(); await new Promise((res) => { const t = d.transaction("kv", "readwrite"); t.objectStore("kv").put(v, k); t.oncomplete = t.onerror = res; }); } catch {} };
   const idbClear = () => idb().then((d) => new Promise((res) => { const t = d.transaction("kv", "readwrite"); t.objectStore("kv").clear(); t.oncomplete = t.onerror = res; })).catch(() => {});
 
-  // Tutte le pagine di `points` (ordinate per tempo) per un filtro e un elenco di campi, PARALLEL alla volta. Restituisce i record.
-  async function fetchAll(filter, fields) {
-    const url = (p) => `/api/collections/points/records?page=${p}&perPage=${PER_PAGE}&sort=ts,id&fields=${fields}` + (filter ? `&filter=${encodeURIComponent(filter)}` : "");
-    const first = await authed("GET", url(1));
-    if (first.code !== 200) throw new Error(first.code === 401 ? "accesso scaduto" : errText(first.j));
-    const pages = [first.j.items], n = first.j.totalPages;
-    let next = 2;
+  // Una pagina di `points`, senza far ricontare il totale al server (`skipTotal`); un errore passeggero si ritenta.
+  async function page(filter, fields, sort, perPage) {
+    const url = `/api/collections/points/records?skipTotal=true&perPage=${perPage}&sort=${sort}&fields=${fields}` + (filter ? `&filter=${encodeURIComponent(filter)}` : "");
+    for (let attempt = 1; ; attempt++) {
+      const r = await authed("GET", url);
+      if (r.code === 200) return r.j.items;
+      if (r.code === 401) throw new Error("accesso scaduto");
+      if (attempt === 4) throw new Error(errText(r.j));
+      await new Promise((res) => setTimeout(res, attempt * 1500));
+    }
+  }
+
+  // Tutti i record di `points` (ordinati per tempo) per un filtro e un elenco di campi. Si avanza per posizione (dopo l'ultimo
+  // ts e id ricevuti), non per numero di pagina: con centinaia di migliaia di punti resta veloce. Oltre la prima pagina il periodo
+  // si divide in SLICES fette, scaricate PARALLEL alla volta.
+  async function fetchAll(filter, fields, onProgress) {
+    const cols = `${fields},id`, and = (...parts) => parts.filter(Boolean).map((p) => `(${p})`).join("&&");
+    const after = (c) => `ts>=${c.ts}&&(ts>${c.ts}||id>'${c.id}')`;
+    let done = 0;
+    const got = (items) => { done += items.length; if (onProgress) onProgress(done); return items; };
+    const head = got(await page(filter, cols, "ts,id", PER_PAGE));
+    if (head.length < PER_PAGE) return head;
+    const from = head[head.length - 1], end = (await page(filter, "ts", "-ts", 1))[0].ts + 1;
+    const step = Math.max(1, Math.ceil((end - from.ts) / SLICES)), parts = [];
+    let next = 0;
     const worker = async () => {
-      while (next <= n) {
-        const p = next++;
-        const r = await authed("GET", url(p));
-        if (r.code !== 200) throw new Error(errText(r.j));
-        pages[p - 1] = r.j.items;
+      while (next < SLICES) {
+        const i = next++, lo = from.ts + i * step, hi = lo + step, out = [];
+        let cursor = i === 0 ? from : null;
+        for (;;) {
+          const items = got(await page(and(filter, cursor ? after(cursor) : `ts>=${lo}`, `ts<${hi}`), cols, "ts,id", PER_PAGE));
+          out.push(...items);
+          if (items.length < PER_PAGE) break;
+          cursor = items[items.length - 1];
+        }
+        parts[i] = out;
       }
     };
-    await Promise.all(Array.from({ length: Math.min(PARALLEL, Math.max(0, n - 1)) }, worker));
-    return pages.flat();
+    await Promise.all(Array.from({ length: PARALLEL }, worker));
+    return head.concat(...parts);
   }
   async function countWhere(filter) {
     const r = await authed("GET", `/api/collections/points/records?perPage=1&fields=id${filter ? `&filter=${encodeURIComponent(filter)}` : ""}`);
@@ -98,7 +121,7 @@ function makeWebNative() {
     try {
       // la cache vale se i punti fino all'ultimo che ha sono ancora tanti quanti erano (altrimenti ne sono stati tolti: si riscarica tutto)
       if (cached && (await countWhere(`ts<=${lastMs}`)) !== v.length / 4) { v = new Int32Array(0); lastMs = 0; }
-      const fresh = await fetchAll(lastMs ? `ts>${lastMs}` : "", "ts,lat,lon,accuracy");
+      const fresh = await fetchAll(lastMs ? `ts>${lastMs}` : "", "ts,lat,lon,accuracy", (n) => { if (window.onWebProgress) window.onWebProgress(n + v.length / 4, state.total); });
       if (fresh.length) {
         const add = pack(fresh), merged = new Int32Array(v.length + add.length);
         merged.set(v); merged.set(add, v.length);

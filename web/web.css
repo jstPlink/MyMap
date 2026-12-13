@@ -46,6 +46,9 @@
   #side #panel #panel-fold { display: none; }
   #side #panel.folded > :not(#panel-fold) { display: block; }
 
+  /* spostamenti del giorno: elenco intero (scorre la colonna), non la finestrella di tre righe del telefono */
+  :root[data-wide] .trips.scroll { max-height: none; overflow: visible; }
+
   /* personalizza e dove sono: pulsanti con scritta */
   #side #tune, #side #locate { position: static; width: 100%; height: auto; padding: 11px 14px; border-radius: 14px; display: flex; align-items: center; gap: 12px; margin: 0 0 6px; font-size: 13.5px; font-weight: 600; color: var(--text); }
   #side #tune svg, #side #locate svg { color: var(--accent); flex: none; }
