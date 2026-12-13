@@ -4,6 +4,9 @@ Versione app in `android/app/build.gradle.kts` (`versionName` e `versionCode`).
 Ad ogni rilascio: alzare `versionCode` di 1, aggiornare `versionName` e aggiungere una voce qui.
 La versione è mostrata in cima alla schermata dell'app.
 
+## 0.35.1 (build 102) - 2026-12-13
+- **La pulizia dei punti vale anche per il server**: i punti che togli si cancellano anche lì (senza rete, alla sincronizzazione successiva), così telefono e server restano uguali. La conferma ora avvisa che non si può annullare.
+
 ## 0.35.0 (build 101) - 2026-12-13
 - **Tolto lo stile «vetro»**: l'app e il sito usano solo lo stile classico. Spariscono le scelte *Stile* e *Colore* in *Aspetto*, `web/glass.css` e il font Figtree.
 - **Percorsi solo per frequenza**: tolte le scelte *Stile*, *Colore* e *Opacità* e la linea di anteprima. Nuovi valori di partenza: spessore 1,5 / 2,5 / 5 px (zoom 7 / 11 / 15), sfocatura 0,5, quantità di calore 6, opacità minima 40%, dettaglio 0, gradiente personalizzato rosso scuro → arancio → giallo → crema. I valori dei percorsi salvati prima tornano a questi una volta sola; gli altri gruppi non cambiano.

@@ -20,7 +20,7 @@ data class TrackPoint(
 )
 
 /** Buffer locale dei punti: sopravvive a assenza di rete e riavvii, si svuota solo dopo sync riuscita. */
-class PointStore(context: Context) : SQLiteOpenHelper(context, "points.db", null, 2) {
+class PointStore(context: Context) : SQLiteOpenHelper(context, "points.db", null, 3) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -37,6 +37,7 @@ class PointStore(context: Context) : SQLiteOpenHelper(context, "points.db", null
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) db.execSQL(TOMBSTONES)
+        else if (oldVersion < 3) db.execSQL("ALTER TABLE deleted ADD COLUMN sent INTEGER NOT NULL DEFAULT 0")
     }
 
     init { setWriteAheadLoggingEnabled(true) } // l'esportazione legge mentre il tracking continua a scrivere
@@ -191,6 +192,23 @@ class PointStore(context: Context) : SQLiteOpenHelper(context, "points.db", null
         }
     }
 
+    /** client_id dei punti tolti dalla pulizia e ancora da cancellare sul server. */
+    @Synchronized
+    fun pendingDeletions(limit: Int): List<String> =
+        readableDatabase.rawQuery("SELECT client_id FROM deleted WHERE sent=0 LIMIT ?", arrayOf(limit.toString())).use { c ->
+            val out = ArrayList<String>()
+            while (c.moveToNext()) out += c.getString(0)
+            out
+        }
+
+    /** La riga resta in `deleted` (lo scarico dello storico non deve riportare il punto), ma non si ritenta più. */
+    @Synchronized
+    fun markDeletionsSent(clientIds: List<String>) {
+        if (clientIds.isEmpty()) return
+        val marks = clientIds.joinToString(",") { "?" }
+        writableDatabase.execSQL("UPDATE deleted SET sent=1 WHERE client_id IN ($marks)", clientIds.toTypedArray<Any>())
+    }
+
     private fun isDeleted(db: SQLiteDatabase, clientId: String): Boolean =
         db.rawQuery("SELECT 1 FROM deleted WHERE client_id=?", arrayOf(clientId)).use { it.moveToFirst() }
 
@@ -199,7 +217,8 @@ class PointStore(context: Context) : SQLiteOpenHelper(context, "points.db", null
      * (2) picchi: un punto a più di 300 m dal precedente e dal successivo mentre questi due sono vicini (meno del 40%, entro 15 min),
      * (3) sosta: punti a meno di 10 m dall'ultimo tenuto, a meno di 10 minuti da esso e seguiti da un punto ancora fermo; restano
      * il primo, l'ultimo e uno ogni 10 minuti, quindi durata di soste e notti non cambiano. Le soste importate (accuratezza -1) non si toccano.
-     * Con `apply` falso conta soltanto. I punti già sincronizzati tolti finiscono in `deleted`, così lo scarico dello storico non li riporta.
+     * Con `apply` falso conta soltanto. I punti tolti finiscono in `deleted`: la
+     * sincronizzazione li cancella anche sul server e lo scarico dello storico non li riporta.
      * Restituisce (totale, accuratezza, picchi, soste).
      */
     @Synchronized
@@ -253,7 +272,8 @@ class PointStore(context: Context) : SQLiteOpenHelper(context, "points.db", null
             db.beginTransaction()
             try {
                 for (i in 0 until n) if (reason[i] != 0 && (!onlyPending || !synced[i])) {
-                    if (synced[i]) db.execSQL("INSERT OR IGNORE INTO deleted(client_id) SELECT client_id FROM points WHERE id=?", arrayOf<Any>(ids[i]))
+                    // nella pulizia manuale anche quelli non ancora inviati: un invio può essere in corso proprio ora
+                    if (synced[i] || !onlyPending) db.execSQL("INSERT OR IGNORE INTO deleted(client_id) SELECT client_id FROM points WHERE id=?", arrayOf<Any>(ids[i]))
                     db.execSQL("DELETE FROM points WHERE id=?", arrayOf<Any>(ids[i]))
                 }
                 db.setTransactionSuccessful()
@@ -323,6 +343,6 @@ class PointStore(context: Context) : SQLiteOpenHelper(context, "points.db", null
     }
 
     private companion object {
-        const val TOMBSTONES = "CREATE TABLE IF NOT EXISTS deleted(client_id TEXT PRIMARY KEY)"
+        const val TOMBSTONES = "CREATE TABLE IF NOT EXISTS deleted(client_id TEXT PRIMARY KEY, sent INTEGER NOT NULL DEFAULT 0)"
     }
 }

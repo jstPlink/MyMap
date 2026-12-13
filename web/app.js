@@ -1188,7 +1188,7 @@ $("clean-pts").onclick = async () => {
     const r = Native.cleanPoints(false), tot = r.accuracy + r.spikes + r.stays;
     if (!tot) { msg.textContent = `Nessun punto da togliere (${f(r.total)} punti).`; return; }
     const detail = `${f(r.accuracy)} troppo imprecisi, ${f(r.spikes)} picchi, ${f(r.stays)} ripetuti da fermo`;
-    if (!(await confirmDialog(`Togliere ${f(tot)} punti su ${f(r.total)} (${detail})? Sul telefono non si può annullare; sul server i punti restano.`, "Togli"))) { msg.textContent = `Annullato (${f(tot)} punti da togliere: ${detail}).`; return; }
+    if (!(await confirmDialog(`Togliere ${f(tot)} punti su ${f(r.total)} (${detail})? Si cancellano anche dal server: non si può annullare.`, "Togli"))) { msg.textContent = `Annullato (${f(tot)} punti da togliere: ${detail}).`; return; }
     msg.textContent = "Pulizia in corso…";
     await new Promise((res) => setTimeout(res, 50));
     const d = Native.cleanPoints(true), gone = d.accuracy + d.spikes + d.stays;

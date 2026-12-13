@@ -14,7 +14,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
-/** Svuota il buffer verso il server. WorkManager la rilancia da solo quando torna la rete. */
+/** Svuota il buffer verso il server e vi cancella i punti tolti dalla pulizia. WorkManager la rilancia da solo quando torna la rete. */
 class SyncWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
 
     override suspend fun doWork(): Result {
@@ -42,6 +42,16 @@ class SyncWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                     page++
                 }
                 prefs.historyPulled = true
+            }
+            // punti tolti dalla pulizia: vanno cancellati anche sul server, così telefono e server restano uguali
+            if (store.pendingDeletions(1).isNotEmpty()) {
+                if (!api.ensureAuth()) return Result.retry()
+                while (true) {
+                    val ids = store.pendingDeletions(30)
+                    if (ids.isEmpty()) break
+                    api.deletePoints(ids)
+                    store.markDeletionsSent(ids)
+                }
             }
             prefs.lastSync = SimpleDateFormat("dd/MM HH:mm:ss", Locale.ITALY).format(Date())
             Result.success()

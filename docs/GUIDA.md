@@ -122,8 +122,7 @@ della settimana. Toccando una riga con il segno › la mappa si apre su quel luo
   Il passaggio tra i due modi è automatico. Più punti = tracce più precise ma più batteria. Il riepilogo sotto i campi mostra i punti
   all'ora risultanti.
 - **Pulizia dei punti:** *Pulisci i punti* mostra quanti punti sono inutili (troppo imprecisi, picchi isolati, ripetuti da fermo) e, dopo conferma, li toglie
-  dal telefono. Restano il primo, l'ultimo e uno ogni 10 minuti di ogni sosta, quindi soste e notti non cambiano. Non si annulla sul telefono; sul server i
-  punti restano (e non tornano con lo scarico dello storico).
+  dal telefono e dal server (senza rete, alla prima occasione). Restano il primo, l'ultimo e uno ogni 10 minuti di ogni sosta, quindi soste e notti non cambiano. Non si può annullare.
 - **Posizione adesso:** *Registra la posizione adesso* chiede subito il fix (GPS e rete in parallelo, fino a 20 secondi) e lo salva
   come punto.
 

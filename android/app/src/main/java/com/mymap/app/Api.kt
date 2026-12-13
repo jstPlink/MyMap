@@ -245,6 +245,29 @@ class Api(private val prefs: Prefs) {
         return out to j.getInt("totalPages")
     }
 
+    /**
+     * Da chiamare prima di [deletePoints]: con un token scaduto PocketBase non dà errore alle letture ma risponde con un elenco vuoto,
+     * e i punti sembrerebbero già cancellati. Quindi si rinnova il token (o si rifà il login).
+     */
+    fun ensureAuth(): Boolean = (prefs.token.isNotEmpty() && refresh()) || relogin()
+
+    /** Cancella dal server i punti con questi client_id (al massimo 30). Quelli che non ci sono già contano come fatti. */
+    fun deletePoints(clientIds: List<String>) {
+        val filter = clientIds.joinToString("||") { "client_id='" + it.replace("'", "") + "'" }
+        val (code, text) = call("GET", "/api/collections/points/records?perPage=200&fields=id&filter=" + URLEncoder.encode(filter, "UTF-8"), null)
+        if (code != 200) error("ricerca fallita: $code")
+        val items = JSONObject(text).getJSONArray("items")
+        if (items.length() == 0) return
+        val paths = (0 until items.length()).map { "/api/collections/points/records/" + items.getJSONObject(it).getString("id") }
+        val requests = JSONArray()
+        for (path in paths) requests.put(JSONObject().put("method", "DELETE").put("url", path))
+        if (call("POST", "/api/batch", JSONObject().put("requests", requests)).first == 200) return
+        for (path in paths) { // senza l'API batch si cancella un punto alla volta
+            val r = call("DELETE", path, null).first
+            if (r !in 200..299 && r != 404) error("cancellazione fallita: $r")
+        }
+    }
+
     private fun body(p: TrackPoint) = JSONObject()
         .put("user", prefs.userId).put("client_id", p.clientId).put("ts", p.ts)
         .put("lat", p.lat).put("lon", p.lon)

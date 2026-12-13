@@ -204,6 +204,7 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun cleanPoints(apply: Boolean): String {
             val r = store.cleanup(apply)
+            if (apply) SyncWorker.enqueue(this@MainActivity) // cancella i punti tolti anche dal server
             return JSONObject().put("total", r[0]).put("accuracy", r[1]).put("spikes", r[2]).put("stays", r[3]).toString()
         }
 
